@@ -509,6 +509,11 @@ function buildApp(out) {
       { source: '/(.*)', missing: [{ type: 'host', value: prodHost }], headers: [{ key: 'X-Robots-Tag', value: NOINDEX }] },
       { source: '/api/(.*)', headers: [{ key: 'X-Robots-Tag', value: NOINDEX }] });
   }
+  /* Image d'aperçu et texte alternatif par langue, lus au déploiement par scripts/prerender-lang.mjs
+     (brand.config.json est dans .vercelignore : il n'est pas envoyé à Vercel, donc pas lisible au build) */
+  out['scripts/prerender-og.json'] = JSON.stringify({ $comment: GENERATED, defaultLang: DEFAULT_LANG, fallbackLang: FALLBACK_LANG,
+    file: Object.fromEntries(Object.entries(brand.ogImage).filter(([k, v]) => typeof v === 'string' && /^[a-z]{2}$/.test(k))),
+    alt: brand.ogImage.alt }, null, 2) + '\n';
   /* robots.txt + sitemap.xml (pages publiques seulement) */
   out['robots.txt'] = '# ' + GENERATED + '\nUser-agent: *\n' +
     (brand.indexable ? 'Disallow: /api/\n\nSitemap: ' + brand.baseUrl + '/sitemap.xml\n' : 'Disallow: /\n');

@@ -77,9 +77,9 @@ for (const f of FILES.filter(f => f.endsWith('.html'))) {
 }
 /* Pages d'accueil par langue : /fr, /en… = <code>.html (cleanUrls), canonical autoréférent (scripts/prerender-lang.mjs) */
 {
-  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.config.json'), 'utf8'));
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'prerender-og.json'), 'utf8')); /* généré par build-brand (brand.config.json n'est pas envoyé à Vercel) */
   const dicts = loadDicts(ROOT), brand = loadBrand(ROOT);
-  const ogImage = {file: l => cfg.ogImage[l] || cfg.ogImage.en, alt: l => cfg.ogImage.alt[l] || cfg.ogImage.alt.en};
+  const ogImage = {file: l => cfg.file[l] || cfg.file[cfg.fallbackLang], alt: l => cfg.alt[l] || cfg.alt[cfg.fallbackLang]};
   const index = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
   for (const lang of Object.keys(dicts)) fs.writeFileSync(path.join(OUT, lang + '.html'), prerenderLang(index, lang, {dicts, brand, ogImage}));
   console.log('[build-static] pages de langue : ' + Object.keys(dicts).map(l => l + '.html').join(', '));

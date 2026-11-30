@@ -101,3 +101,15 @@ test('pages d\'accueil par langue : <code>.html avec canonical autoréférent, t
   assert.match(fs.readFileSync(path.join(OUT, 'ar.html'), 'utf8'), /<span data-i18n="lp\.hero\.title1">[^<]*[\u0600-\u06FF]/);
   fs.rmSync(OUT, {recursive: true, force: true});
 });
+
+test('le build de déploiement ne lit aucun fichier exclu par .vercelignore (cause de l\'échec ENOENT du 30/11 : brand.config.json)', () => {
+  const ignored = read('.vercelignore').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  for (const f of ['scripts/build-static.mjs', 'scripts/prerender-lang.mjs']) {
+    const src = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const entry of ignored) {
+      const re = new RegExp('[\'"`/]' + entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"`/]');
+      assert.doesNotMatch(src, re, f + ' lit « ' + entry + ' » (absent du déploiement)');
+    }
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'prerender-og.json')), 'image/alt par langue générés par build-brand');
+});
