@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {loadDicts, loadBrand, prerenderLang} from './prerender-lang.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist-site');
@@ -73,6 +74,15 @@ for (const f of FILES.filter(f => f.endsWith('.html'))) {
   const p = path.join(OUT, f), before = fs.readFileSync(p, 'utf8'), after = fingerprint(before);
   versioned += (after.match(/\?v=[0-9a-f]{10}"/g) || []).length;
   if (after !== before) fs.writeFileSync(p, after);
+}
+/* Pages d'accueil par langue : /fr, /en… = <code>.html (cleanUrls), canonical autoréférent (scripts/prerender-lang.mjs) */
+{
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.config.json'), 'utf8'));
+  const dicts = loadDicts(ROOT), brand = loadBrand(ROOT);
+  const ogImage = {file: l => cfg.ogImage[l] || cfg.ogImage.en, alt: l => cfg.ogImage.alt[l] || cfg.ogImage.alt.en};
+  const index = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  for (const lang of Object.keys(dicts)) fs.writeFileSync(path.join(OUT, lang + '.html'), prerenderLang(index, lang, {dicts, brand, ogImage}));
+  console.log('[build-static] pages de langue : ' + Object.keys(dicts).map(l => l + '.html').join(', '));
 }
 console.log('[build-static] empreintes : ' + versioned + ' références ?v= dans les pages');
 for (const k of ['js', 'css']) {

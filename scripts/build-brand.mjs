@@ -419,8 +419,8 @@ function buildApp(out) {
       `<meta name="twitter:card" content="summary_large_image">`,
       `<meta name="twitter:image" content="${escHtml(brand.baseUrl + brand.ogImage[DEFAULT_LANG])}">`,
       `<meta name="twitter:image:alt" content="${escHtml(brand.ogImage.alt[DEFAULT_LANG])}">`,
-      /* Accueil : /fr, /en (réécrits vers / dans vercel.json, langue forcée par js/00-i18n.js) ;
-         « / » choisit la langue du visiteur (x-default) */
+      /* Accueil : / = page x-default, langue choisie côté navigateur, canonical « / ». Chaque /fr, /en… est une
+         page générée au build (scripts/prerender-lang.mjs : <html lang>, titre, description, canonical autoréférent) */
       ...(brand.indexable ? [`<link rel="canonical" href="${escHtml(brand.baseUrl)}/">`,
         ...hreflangLinks(landingUrls(), brand.baseUrl + '/').trim().split('\n')] : []),
     ].join('\n') + '\n',
@@ -524,7 +524,9 @@ function buildApp(out) {
       Object.entries(g.urls).map(([l, h]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${escHtml(h)}"/>\n`).join('') +
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${escHtml(g.xDefault)}"/>\n  </url>\n`).join('')).join('') +
     '</urlset>\n';
-  /* /fr, /en… : même app (index.html), langue imposée par l'adresse */
+  /* /fr, /en… : même app, langue imposée par l'adresse. En production le fichier <code>.html généré par
+     scripts/build-static.mjs (prerender-lang.mjs) passe avant cette réécriture (priorité du système de fichiers) ;
+     elle ne sert que de repli en développement (vercel dev, serveur de test) où seul index.html existe. */
   vercel.rewrites = [{ source: '/:lang(' + LANGS.join('|') + ')', destination: '/' },
     /* Liens de partage en lecture seule : page rendue par api/share.js */
     { source: '/s/:token', destination: '/api/share?t=:token' },

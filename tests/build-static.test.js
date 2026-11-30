@@ -78,3 +78,26 @@ test('empreintes : chaque script/feuille locale des pages a ?v=<sha256 du fichie
   assert.deepStrictEqual(fonts.missing, [{type: 'query', key: 'v'}]);
   assert.strictEqual(headers.find(h => h.source === '/sw.js').headers[0].value, 'no-cache');
 });
+
+test('pages d\'accueil par langue : <code>.html avec canonical autoréférent, textes traduits dans le HTML brut (Search Console 30/11)', () => {
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-static.mjs')], {stdio: 'pipe'});
+  const sitemap = fs.readFileSync(path.join(OUT, 'sitemap.xml'), 'utf8');
+  const langs = fs.readdirSync(path.join(ROOT, 'js', 'i18n')).map(f => f.slice(0, 2));
+  assert.strictEqual(langs.length, 10);
+  const titles = new Set(), canon = new Set();
+  for (const l of langs) {
+    const html = fs.readFileSync(path.join(OUT, l + '.html'), 'utf8');
+    assert.ok(html.includes('<html lang="' + l + '"'), l + ' : <html lang>');
+    assert.match(html, new RegExp('<link rel="canonical" href="https://cinepisode\\.com/' + l + '">'), l + ' : canonical autoréférent');
+    assert.ok(sitemap.includes('<loc>https://cinepisode.com/' + l + '</loc>'), l + ' : au sitemap');
+    assert.match(html, new RegExp('<link rel="alternate" hreflang="' + l + '" href="https://cinepisode\\.com/' + l + '">'), l + ' : hreflang réciproque');
+    titles.add(/<title>([^<]*)<\/title>/.exec(html)[1]); canon.add(l);
+  }
+  assert.strictEqual(titles.size, 10, 'un titre par langue');
+  /* « / » reste la page x-default : canonical « / », même HTML que le fichier source */
+  const root = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  assert.match(root, /<link rel="canonical" href="https:\/\/cinepisode\.com\/">/);
+  /* texte brut traduit (l'arabe, et pas le français, dans le HTML sans JavaScript) */
+  assert.match(fs.readFileSync(path.join(OUT, 'ar.html'), 'utf8'), /<span data-i18n="lp\.hero\.title1">[^<]*[\u0600-\u06FF]/);
+  fs.rmSync(OUT, {recursive: true, force: true});
+});
