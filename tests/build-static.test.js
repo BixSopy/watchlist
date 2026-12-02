@@ -88,10 +88,13 @@ test('pages d\'accueil par langue : <code>.html avec canonical autoréférent, t
   for (const l of langs) {
     const html = fs.readFileSync(path.join(OUT, l + '.html'), 'utf8');
     assert.ok(html.includes('<html lang="' + l + '"'), l + ' : <html lang>');
-    assert.match(html, new RegExp('<link rel="canonical" href="https://cinepisode\\.com/' + l + '">'), l + ' : canonical autoréférent');
-    assert.ok(sitemap.includes('<loc>https://cinepisode.com/' + l + '</loc>'), l + ' : au sitemap');
-    assert.match(html, new RegExp('<link rel="alternate" hreflang="' + l + '" href="https://cinepisode\\.com/' + l + '">'), l + ' : hreflang réciproque');
+    /* /fr = copie de « / » (français par défaut) : canonical « / », hors sitemap ; les autres langues : leur propre adresse */
+    const self = l === 'fr' ? '' : l;
+    assert.match(html, new RegExp('<link rel="canonical" href="https://cinepisode\\.com/' + self + '">'), l + ' : canonical');
+    assert.strictEqual(sitemap.includes('<loc>https://cinepisode.com/' + l + '</loc>'), l !== 'fr', l + ' : sitemap');
+    assert.match(html, new RegExp('<link rel="alternate" hreflang="' + l + '" href="https://cinepisode\\.com/' + self + '">'), l + ' : hreflang réciproque');
     titles.add(/<title>([^<]*)<\/title>/.exec(html)[1]); canon.add(l);
+    assert.ok(JSON.parse(/<script type="application\/ld\+json">([^<]*)<\/script>/.exec(html)[1])['@graph'].length === 3, l + ' : JSON-LD');
   }
   assert.strictEqual(titles.size, 10, 'un titre par langue');
   /* « / » reste la page x-default : canonical « / », même HTML que le fichier source */

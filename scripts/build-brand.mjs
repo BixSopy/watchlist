@@ -88,6 +88,16 @@ function legalPaths(lang) {
   for (const k of LEGAL_KINDS) if (!/^\/[a-z0-9-]+$/.test(p[k] || '')) throw new Error('js/i18n/' + l + '.js : $meta.legal.' + k + ' invalide');
   return p;
 }
+/* Pages de contenu publiques (guides) : un fichier HTML statique par langue, sources dans branding/pages/<langue>/<id>.html.
+   Chemins = source unique ; js/i18n/{fr,en}.js (clés lp.pg.<id>.href) doivent les reprendre (vérifié ci-dessous). */
+const PAGE_LANGS = ['fr', 'en'];
+const PAGES = [
+  { id: 'alt', fr: '/alternative-tv-time', en: '/en/tv-time-alternative' },
+  { id: 'tv', fr: '/importer-tv-time', en: '/en/import-tv-time' },
+  { id: 'nfx', fr: '/importer-netflix-prime-crunchyroll', en: '/en/import-netflix-prime-crunchyroll' },
+  { id: 'lbx', fr: '/importer-letterboxd-trakt', en: '/en/import-letterboxd-trakt' },
+  { id: 'track', fr: '/suivi-series-films-anime', en: '/en/tv-show-movie-anime-tracker' },
+];
 const EMAIL_LANGS = LANGS.filter(l => fs.existsSync(rel('branding/emails/' + l)));
 
 /* ---------- utilitaires ---------- */
@@ -361,10 +371,68 @@ function buildLegal(out) {
 }
 
 /* ---------- app ---------- */
+/* Accueil : « / » = français (langue par défaut, la même pour tout le monde et pour les robots, aussi x-default) ;
+   /en, /es… = un fichier HTML par langue (scripts/prerender-lang.mjs) avec canonical sur sa propre adresse.
+   /fr existe (choix de langue explicite) mais se déclare copie de « / » : jamais au sitemap ni dans les hreflang. */
 function landingUrls() {
   const urls = {};
-  for (const l of LANGS) urls[l] = brand.baseUrl + '/' + l;
+  for (const l of LANGS) urls[l] = brand.baseUrl + (l === DEFAULT_LANG ? '/' : '/' + l);
   return urls;
+}
+/* ---------- pages de contenu (guides) ---------- */
+function pageUrl(page, lang) { return brand.baseUrl + page[lang]; }
+function pageUrls(page) { return Object.fromEntries(PAGE_LANGS.map(l => [l, pageUrl(page, l)])); }
+function pageSources() {
+  return PAGES.flatMap(page => PAGE_LANGS.map(lang => {
+    const { meta, body } = parseSource(read('branding/pages/' + lang + '/' + page.id + '.html'));
+    for (const k of ['title', 'heading', 'description', 'updated', 'cta']) if (!meta[k]) throw new Error('branding/pages/' + lang + '/' + page.id + '.html : « ' + k + ': » manquant');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.updated)) throw new Error('branding/pages/' + lang + '/' + page.id + '.html : updated doit être AAAA-MM-JJ');
+    return { page, lang, meta, body };
+  }));
+}
+function buildPages(out) {
+  const layout = read('branding/pages/_layout.html');
+  const sources = pageSources();
+  for (const { page, lang, meta, body } of sources) {
+    for (const l of PAGE_LANGS) {
+      const want = DICTS[l]['lp.pg.' + page.id + '.href'];
+      if (want !== page[l]) throw new Error('js/i18n/' + l + '.js : lp.pg.' + page.id + '.href doit valoir ' + page[l] + ' (trouvé ' + want + ')');
+    }
+    const other = PAGE_LANGS.filter(l => l !== lang)[0];
+    const urls = pageUrls(page), paths = legalPaths(lang);
+    const home = lang === DEFAULT_LANG ? '/' : '/' + lang;
+    const og = brand.ogImage[lang] || brand.ogImage[FALLBACK_LANG];
+    const more = PAGES.filter(p => p.id !== page.id).map(p => `<li><a href="${escHtml(p[lang])}">${escHtml(T(lang, 'lp.pg.' + p.id))}</a></li>`).join('');
+    out[page[lang].slice(1) + '.html'] = '<!-- ' + GENERATED + ' -->\n' + fill(layout, {
+      lang, dir: langDir(lang), robots, name: escHtml(brand.name),
+      docTitle: escHtml(meta.title), heading: escHtml(meta.heading), description: escHtml(meta.description),
+      updated: escHtml(new Date(meta.updated + 'T12:00:00Z').toLocaleDateString(langMeta(lang).locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })),
+      canonical: brand.indexable ? `\n<link rel="canonical" href="${escHtml(urls[lang])}">` + hreflangLinks(urls, urls[DEFAULT_LANG]) : '',
+      pageUrl: escHtml(urls[lang]), 'ogImage': escHtml(brand.baseUrl + og), 'ogImage.width': String(brand.ogImage.width), 'ogImage.height': String(brand.ogImage.height),
+      ogLocale: escHtml(langMeta(lang).og || lang), gradRgb: hexToRgb(C.accentGradMid), logoSvg: logoSvg(),
+      otherLangs: `<a class="lang" href="${escHtml(page[other])}" hreflang="${other}" lang="${other}">${escHtml(langMeta(other).name)}</a>`,
+      homeHref: escHtml(home), signupHref: escHtml(home + '#lp-join'), signupLabel: escHtml(T(lang, 'lp.cta.signup')),
+      back: escHtml(T(lang, 'lp.pg.home')), updatedLabel: escHtml(T(lang, 'legal.page.updated')),
+      ctaText: escHtml(meta.cta), moreLabel: escHtml(T(lang, 'lp.foot.pagesAria')), moreLinks: more,
+      privacyHref: escHtml(paths.privacy), termsHref: escHtml(paths.terms),
+      privacyLabel: escHtml(T(lang, 'legal.privacy')), termsLabel: escHtml(T(lang, 'legal.terms')),
+      contactLabel: escHtml(T(lang, 'footer.contact')), footerNote: escHtml(T(lang, 'legal.page.footerNote')),
+      content: fill(body, { editorLine: editorLine(lang) }),
+    });
+  }
+  return sources;
+}
+
+/* Données structurées de l'accueil (schema.org) : WebSite, Organization, WebApplication gratuite. Aucun avis ni note. */
+function jsonLd() {
+  const base = brand.baseUrl, org = base + '/#organization';
+  const data = { '@context': 'https://schema.org', '@graph': [
+    { '@type': 'WebSite', '@id': base + '/#website', name: brand.name, url: base + '/', inLanguage: DEFAULT_LANG, publisher: { '@id': org } },
+    { '@type': 'Organization', '@id': org, name: brand.name, url: base + '/', logo: base + brand.logo.icon512, sameAs: brand.sameAs || [] },
+    { '@type': 'WebApplication', '@id': base + '/#app', name: brand.name, url: base + '/', applicationCategory: 'EntertainmentApplication',
+      operatingSystem: 'Web', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, publisher: { '@id': org } },
+  ] };
+  return '<script type="application/ld+json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>';
 }
 function buildApp(out) {
   const legal = {};
@@ -422,7 +490,7 @@ function buildApp(out) {
       /* Accueil : / = page x-default, langue choisie côté navigateur, canonical « / ». Chaque /fr, /en… est une
          page générée au build (scripts/prerender-lang.mjs : <html lang>, titre, description, canonical autoréférent) */
       ...(brand.indexable ? [`<link rel="canonical" href="${escHtml(brand.baseUrl)}/">`,
-        ...hreflangLinks(landingUrls(), brand.baseUrl + '/').trim().split('\n')] : []),
+        ...hreflangLinks(landingUrls(), brand.baseUrl + '/').trim().split('\n'), jsonLd()] : []),
     ].join('\n') + '\n',
     /* Plusieurs occurrences possibles (en-tête de l'app, page d'accueil) : toutes remplacées */
     contact: `<a class="lp-mail" href="mailto:${escHtml(brand.contactEmail)}">${escHtml(brand.contactEmail)}</a>`,
@@ -517,15 +585,23 @@ function buildApp(out) {
   /* robots.txt + sitemap.xml (pages publiques seulement) */
   out['robots.txt'] = '# ' + GENERATED + '\nUser-agent: *\n' +
     (brand.indexable ? 'Disallow: /api/\n\nSitemap: ' + brand.baseUrl + '/sitemap.xml\n' : 'Disallow: /\n');
-  /* Chaque page avec ses variantes de langue (xhtml:link hreflang) */
-  const groups = [{ urls: landingUrls(), xDefault: brand.baseUrl + '/', pages: [brand.baseUrl + '/', ...Object.values(landingUrls())] }];
+  /* Chaque page avec ses variantes de langue (xhtml:link hreflang) et sa date de dernière modification réelle
+     (brand.config.json › sitemap pour l'accueil et les pages légales, « updated: » de chaque guide) */
+  const lm = brand.sitemap || {};
+  for (const k of ['landing', ...LEGAL_KINDS]) if (!/^\d{4}-\d{2}-\d{2}$/.test(lm[k] || '')) throw new Error('brand.config.json : sitemap.' + k + ' (AAAA-MM-JJ) manquant');
+  const landing = landingUrls();
+  const groups = [{ urls: landing, xDefault: brand.baseUrl + '/', pages: [...new Set(Object.values(landing))], lastmod: lm.landing }];
   for (const kind of LEGAL_KINDS) {
     const urls = legalUrls(kind);
-    groups.push({ urls, xDefault: urls[FALLBACK_LANG] || urls[DEFAULT_LANG], pages: Object.values(urls) });
+    groups.push({ urls, xDefault: urls[FALLBACK_LANG] || urls[DEFAULT_LANG], pages: Object.values(urls), lastmod: lm[kind] });
+  }
+  for (const page of PAGES) {
+    const srcs = pageSources().filter(x => x.page.id === page.id), urls = pageUrls(page);
+    for (const l of PAGE_LANGS) groups.push({ urls, xDefault: urls[DEFAULT_LANG], pages: [urls[l]], lastmod: srcs.find(x => x.lang === l).meta.updated });
   }
   out['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- ' + GENERATED + ' -->\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
-    groups.map(g => g.pages.map(u => '  <url>\n    <loc>' + escHtml(u) + '</loc>\n' +
+    groups.map(g => g.pages.map(u => '  <url>\n    <loc>' + escHtml(u) + '</loc>\n    <lastmod>' + g.lastmod + '</lastmod>\n' +
       Object.entries(g.urls).map(([l, h]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${escHtml(h)}"/>\n`).join('') +
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${escHtml(g.xDefault)}"/>\n  </url>\n`).join('')).join('') +
     '</urlset>\n';
@@ -533,6 +609,8 @@ function buildApp(out) {
      scripts/build-static.mjs (prerender-lang.mjs) passe avant cette réécriture (priorité du système de fichiers) ;
      elle ne sert que de repli en développement (vercel dev, serveur de test) où seul index.html existe. */
   vercel.rewrites = [{ source: '/:lang(' + LANGS.join('|') + ')', destination: '/' },
+    /* Les navigateurs et Google demandent /favicon.ico (404 jusqu'ici) : on sert l'icône déclarée */
+    { source: '/favicon.ico', destination: brand.logo.icon192 },
     /* Liens de partage en lecture seule : page rendue par api/share.js */
     { source: '/s/:token', destination: '/api/share?t=:token' },
     { source: '/cal/:token', destination: '/api/calendar?t=:token' },
@@ -561,6 +639,7 @@ function main() {
   const out = {};
   buildApp(out);
   buildLegal(out);
+  buildPages(out);
   buildEmails(out);
   buildAppEmails(out);
   const stale = [];

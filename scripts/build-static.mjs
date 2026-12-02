@@ -20,8 +20,10 @@ import {loadDicts, loadBrand, prerenderLang} from './prerender-lang.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist-site');
-const FILES = ['index.html', 'conditions.html', 'confidentialite.html', 'privacy.html', 'terms.html', 'robots.txt', 'sitemap.xml', 'manifest.json', 'sw.js'];
-const DIRS = ['js', 'css', 'landing', 'fonts', 'icons', 'sounds', 'og', 'vendor'];
+/* Guides publics (branding/pages → générés par build-brand) : /alternative-tv-time… en français, /en/… en anglais */
+const GUIDES_FR = ['alternative-tv-time', 'importer-tv-time', 'importer-netflix-prime-crunchyroll', 'importer-letterboxd-trakt', 'suivi-series-films-anime'];
+const FILES = ['index.html', 'conditions.html', 'confidentialite.html', 'privacy.html', 'terms.html', ...GUIDES_FR.map(g => g + '.html'), 'robots.txt', 'sitemap.xml', 'manifest.json', 'sw.js'];
+const DIRS = ['js', 'css', 'landing', 'fonts', 'icons', 'sounds', 'og', 'vendor', 'en'];
 const MIN = {js: /^js\/(i18n\/)?[^/]+\.js$/, css: /^(css\/app|landing\/landing)\.css$/};
 
 let esbuild = null;

@@ -59,7 +59,11 @@ test('visiteur sans compte : page d’accueil avec un seul h1, application masqu
   assert.equal(await page.locator('#landing h1').count(), 1);
   assert.match(await page.locator('#landing h1').textContent(), /Tout ce que tu regardes/);
   for (const sel of ['.hdr', '.layout', '.app-foot']) assert.equal(await visible(page, sel), false, sel + ' masqué');
-  assert.match(await page.title(), /^Cinepisode · /);
+  assert.match(await page.title(), /^Suivi de séries, films et anime gratuit, sans pub · Cinepisode$/);
+  assert.equal(await page.locator('#lp-tvtime').count(), 1, 'section TV Time');
+  assert.equal(await page.locator('#lp-tvtime a[href="/importer-tv-time"]').count(), 1);
+  assert.equal(await page.locator('#lp-faq details').count(), 7, 'FAQ : 7 questions dont TV Time');
+  assert.equal(await page.locator('.lp-foot-guides a').count(), 5, 'pied de page : 5 guides');
   // Sections annoncées, extension présentée comme « bientôt » (non publiée), lien vers la politique de confidentialité
   for (const id of ['#lp-features', '#lp-extension', '#lp-privacy', '#lp-faq', '#lp-join']) assert.equal(await page.locator(id).count(), 1, id);
   assert.match(await page.locator('#lp-extension').textContent(), /Disponible sur le Chrome Web Store/i);
@@ -195,8 +199,8 @@ test('anglais : /en en anglais (titre, description, h1, panneau), puis navigateu
   await page.goto(server.url + '/en');
   await page.locator('#landing').waitFor({ state: 'visible' });
   assert.equal(await page.getAttribute('html', 'lang'), 'en');
-  assert.match(await page.title(), /^Cinepisode · Free movie, series and anime tracker/);
-  assert.match(await page.getAttribute('meta[name="description"]', 'content'), /^Track your movies/);
+  assert.match(await page.title(), /^Cinepisode · Free TV show, movie and anime tracker/);
+  assert.match(await page.getAttribute('meta[name="description"]', 'content'), /^Track your shows, movies and anime/);
   assert.match(await page.locator('#landing h1').textContent(), /Everything you watch/);
   assert.match(await page.locator('#lp-extension').textContent(), /Available on the Chrome Web Store/i);
   await panelTitle(page).filter({ hasText: 'Create an account' }).waitFor({ state: 'attached' });
@@ -205,12 +209,63 @@ test('anglais : /en en anglais (titre, description, h1, panneau), puis navigateu
   assert.deepEqual(problems, []);
 });
 
-test('navigateur en anglais sur / : accueil en anglais', async t => {
+test('navigateur en anglais sur / : accueil toujours en français, bandeau discret vers /en, jamais de changement automatique', async t => {
   const { page, problems } = await newPage(t, { locale: 'en-US' });
   await page.goto(server.url + '/');
   await page.locator('#landing').waitFor({ state: 'visible' });
+  assert.equal(await page.getAttribute('html', 'lang'), 'fr', '« / » reste en français pour tout le monde');
+  assert.match(await page.locator('#landing h1').textContent(), /Tout ce que tu regardes/);
+  assert.match(await page.title(), /^Suivi de séries, films et anime gratuit, sans pub · Cinepisode$/);
+  const bar = page.locator('#lpLangBar');
+  await bar.waitFor({ state: 'visible' });
+  assert.match(await bar.innerText(), /Cinepisode est aussi disponible en English/);
+  assert.equal(await bar.locator('a.lp-langbar-go').getAttribute('href'), '/en');
+  assert.equal(await page.getAttribute('html', 'lang'), 'fr', 'le bandeau ne change rien tout seul');
+  /* la croix : refus mémorisé sur l'appareil, le bandeau ne revient pas */
+  await bar.locator('button.lp-langbar-x').click();
+  assert.equal(await bar.count(), 0);
+  await page.reload();
+  await page.locator('#landing').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#lpLangBar').count(), 0, 'refus mémorisé');
+  assert.deepEqual(problems, []);
+});
+
+test('bandeau de langue : le lien mène à /en (page en anglais) ; absent si le navigateur est en français ou sur /en', async t => {
+  const a = await newPage(t, { locale: 'en-US' });
+  await a.page.goto(server.url + '/');
+  await a.page.locator('#lpLangBar a.lp-langbar-go').click();
+  await a.page.waitForURL(/\/en$/);
+  assert.equal(await a.page.getAttribute('html', 'lang'), 'en');
+  assert.equal(await a.page.locator('#lpLangBar').count(), 0, 'pas de bandeau sur /en');
+  const b = await newPage(t, { locale: 'fr-FR' });
+  await b.page.goto(server.url + '/');
+  await b.page.locator('#landing').waitFor({ state: 'visible' });
+  assert.equal(await b.page.locator('#lpLangBar').count(), 0, 'navigateur en français : pas de bandeau');
+  const c = await newPage(t, { locale: 'es-ES' });
+  await c.page.goto(server.url + '/');
+  await c.page.locator('#lpLangBar').waitFor({ state: 'visible' });
+  assert.equal(await c.page.locator('#lpLangBar a').getAttribute('href'), '/es');
+  assert.match(await c.page.locator('#lpLangBar a').innerText(), /Español/);
+  assert.deepEqual([...a.problems, ...b.problems, ...c.problems], []);
+});
+
+test('sélecteur de langue d\'un visiteur sur / : mène à /<langue> (le choix reste visible dans l\'adresse)', async t => {
+  const { page, problems } = await newPage(t, { locale: 'fr-FR' });
+  await page.goto(server.url + '/');
+  await page.locator('#landing').waitFor({ state: 'visible' });
+  await Promise.all([page.waitForURL(/\/en$/), page.selectOption('#lpLang select.lang-pick', 'en')]);
   assert.equal(await page.getAttribute('html', 'lang'), 'en');
-  assert.match(await page.locator('#landing h1').textContent(), /Everything you watch/);
-  assert.match(await page.locator('.lp-hero').innerText(), /Create my free account/i);
+  assert.deepEqual(problems, []);
+});
+
+test('/favicon.ico répond (icône déclarée) et la page n’a aucun titre vide', async t => {
+  const r = await fetch(server.url + '/favicon.ico');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type') || '', /image\/png/);
+  const { page, problems } = await newPage(t, { locale: 'fr-FR' });
+  await page.goto(server.url + '/');
+  await page.locator('#landing').waitFor({ state: 'visible' });
+  const empty = await page.evaluate(() => [...document.querySelectorAll('#landing h1,#landing h2,#landing h3')].filter(h => !h.textContent.trim()).length);
+  assert.equal(empty, 0, 'aucun <h2> vide dans le HTML de l’accueil');
   assert.deepEqual(problems, []);
 });

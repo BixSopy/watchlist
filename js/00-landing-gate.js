@@ -22,7 +22,7 @@
   }catch(e){}
   root.classList.add(member?'lp-member':'lp-guest');
   /* Membres : titre court dans l'onglet (le <title> descriptif sert à la page d'accueil) */
-  if(member)try{document.title=String(document.title).split(' · ')[0];}catch(e){}
+  if(member)try{if(window.BRAND&&BRAND.name)document.title=BRAND.name;}catch(e){}
   /* Animations d'apparition seulement si JavaScript tourne et que l'utilisateur ne les refuse pas */
   try{if(!member&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))root.classList.add('lp-anim');}catch(e){}
 })();

@@ -72,7 +72,8 @@ for (const lang of LANGS) {
     const raw = await load(lang, false), live = await load(lang, true, raw.texts.map(x => x[0]));
     assert.equal(raw.html.lang, lang);
     assert.equal(raw.html.dir, ['ar', 'ur'].includes(lang) ? 'rtl' : 'ltr');
-    assert.equal(raw.canonical, 'https://cinepisode.com/' + lang, 'canonical autoréférent');
+    /* /fr = copie de « / » (français par défaut) : se déclare telle quelle ; les autres langues : leur propre adresse */
+    assert.equal(raw.canonical, 'https://cinepisode.com/' + (lang === 'fr' ? '' : lang), 'canonical');
     for (const k of ['html', 'title', 'desc', 'ogDesc', 'ogTitle', 'ogLocale', 'canonical', 'legal']) assert.deepEqual(raw[k], live[k], k);
     /* data-i18n-attr : le DOM vivant peut contenir des éléments en plus ou en moins (app) → comparaison par valeurs, pas par rang */
     const liveAttrs = live.attrs.map(x => JSON.stringify(x)), adiff = [];
@@ -85,13 +86,14 @@ for (const lang of LANGS) {
   });
 }
 
-test('chaque langue a son propre titre, sa description et son canonical (plus de doublon de « / »)', async () => {
+test('chaque langue a son propre titre et sa description ; canonical distinct sauf /fr = « / » (plus de doublon déclaré)', async () => {
   const seen = { title: new Set(), desc: new Set(), canonical: new Set() };
   for (const lang of LANGS) {
     const raw = await load(lang, false);
     seen.title.add(raw.title); seen.desc.add(raw.desc); seen.canonical.add(raw.canonical);
   }
-  assert.equal(seen.canonical.size, LANGS.length);
+  assert.equal(seen.canonical.size, LANGS.length, 'un canonical par langue ; celui de /fr est « / » (copie du français par défaut)');
+  assert.ok(seen.canonical.has('https://cinepisode.com/'));
   assert.equal(seen.title.size, LANGS.length);
   assert.equal(seen.desc.size, LANGS.length);
 });
@@ -104,10 +106,47 @@ test('hreflang : chaque page de langue liste les mêmes alternates que le sitema
     const alts = Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => [m[1], m[2]]));
     assert.deepEqual(Object.keys(alts).sort(), [...LANGS, 'x-default'].sort(), lang);
     assert.equal(alts['x-default'], 'https://cinepisode.com/');
-    assert.equal(alts[lang], 'https://cinepisode.com/' + lang, 'se référence elle-même');
+    assert.equal(alts[lang], 'https://cinepisode.com/' + (lang === 'fr' ? '' : lang), 'se référence elle-même (fr = « / »)');
     assert.ok(loc.has(alts[lang]), lang + ' présente au sitemap');
+    assert.ok(lang === 'fr' ? !loc.has('https://cinepisode.com/fr') : true, '/fr (copie de « / ») hors sitemap');
   }
   /* « / » reste la page x-default, canonical « / » */
   const root = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
   assert.match(root, /<link rel="canonical" href="https:\/\/cinepisode\.com\/">/);
 });
+
+/* ---------- guides publics : HTML statique lisible sans JavaScript ---------- */
+const GUIDES = [['/alternative-tv-time', '/en/tv-time-alternative'], ['/importer-tv-time', '/en/import-tv-time'],
+  ['/importer-netflix-prime-crunchyroll', '/en/import-netflix-prime-crunchyroll'], ['/importer-letterboxd-trakt', '/en/import-letterboxd-trakt'],
+  ['/suivi-series-films-anime', '/en/tv-show-movie-anime-tracker']];
+for (const [fr, en] of GUIDES) {
+  test('guide ' + fr + ' / ' + en + ' : 200, texte sans JavaScript, canonical propre, hreflang réciproque, lien d\'inscription', async () => {
+    const pages = {};
+    for (const [lang, p] of [['fr', fr], ['en', en]]) {
+      const ctx = await browser.newContext({ javaScriptEnabled: false, locale: 'en-US' });
+      const page = await ctx.newPage();
+      const res = await page.goto(base + p);
+      assert.equal(res.status(), 200, p);
+      pages[lang] = await page.evaluate(() => ({
+        lang: document.documentElement.lang, h1: document.querySelector('h1').textContent.trim(), title: document.title,
+        desc: document.querySelector('meta[name="description"]').content, canonical: document.querySelector('link[rel="canonical"]').href,
+        alts: Object.fromEntries([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(l => [l.hreflang, l.href])),
+        signup: [...document.querySelectorAll('a.btn')].map(a => a.getAttribute('href')), text: document.body.innerText.length,
+        emptyHeadings: [...document.querySelectorAll('h1,h2,h3')].filter(h => !h.textContent.trim()).length,
+      }));
+      await ctx.close();
+    }
+    assert.equal(pages.fr.lang, 'fr'); assert.equal(pages.en.lang, 'en');
+    assert.equal(pages.fr.canonical, 'https://cinepisode.com' + fr);
+    assert.equal(pages.en.canonical, 'https://cinepisode.com' + en);
+    for (const l of ['fr', 'en']) {
+      assert.deepEqual(pages[l].alts, { fr: 'https://cinepisode.com' + fr, en: 'https://cinepisode.com' + en, 'x-default': 'https://cinepisode.com' + fr }, l + ' : hreflang');
+      assert.ok(pages[l].text > 1200, l + ' : texte visible sans JavaScript');
+      assert.ok(pages[l].title.length >= 35 && pages[l].title.length <= 70, l + ' : titre ' + pages[l].title.length + ' car.');
+      assert.ok(pages[l].desc.length >= 100 && pages[l].desc.length <= 160, l + ' : description ' + pages[l].desc.length + ' car.');
+      assert.ok(pages[l].signup.length >= 2 && pages[l].signup.every(h => h === (l === 'fr' ? '/#lp-join' : '/en#lp-join')), l + ' : liens d\'inscription ' + pages[l].signup);
+      assert.equal(pages[l].emptyHeadings, 0, l + ' : aucun titre vide');
+    }
+    assert.notEqual(pages.fr.h1, pages.en.h1);
+  });
+}

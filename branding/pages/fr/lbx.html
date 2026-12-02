@@ -1,0 +1,41 @@
+title: Importer Letterboxd et Trakt : guide pas à pas · Cinepisode
+heading: Importer ses exports Letterboxd et Trakt
+description: Importe ton export Letterboxd (films) ou Trakt (films et séries) dans Cinepisode : lu dans ton navigateur, tu valides ce qui est ajouté.
+updated: 2026-12-02
+cta: Crée ton compte gratuit, puis dépose ton export Letterboxd ou Trakt.
+---
+<p class="lead">Letterboxd et Trakt te laissent récupérer tes données. Tu les déposes dans [[name]], le fichier est lu <strong>dans ton navigateur</strong> (il n'est envoyé à personne), et tu choisis dans « Détectés » ce qui est ajouté à ta liste.</p>
+
+<h2>Importer Letterboxd (films)</h2>
+<ol class="steps">
+  <li>Sur letterboxd.com : <strong>Settings → Data → Export your data</strong>, puis télécharge le <code>.zip</code>.</li>
+  <li>Dans [[name]] : onglet <strong>« Détectés »</strong> → <strong>« Importer un historique »</strong> → <strong>Letterboxd</strong>, puis dépose le <code>.zip</code> tel quel.</li>
+  <li>Clique sur <strong>« Envoyer dans « Détectés » »</strong>, puis valide les titres à ajouter.</li>
+</ol>
+<table>
+  <tr><th>Lu</th><th>Ignoré</th></tr>
+  <tr><td><code>watched</code> (films vus), <code>diary</code> (dates de visionnage), <code>ratings</code> (notes), <code>watchlist</code> (films à voir)</td><td>Critiques, « likes », listes, commentaires, dossiers <code>deleted/</code> et <code>orphaned/</code></td></tr>
+</table>
+<ul>
+  <li><strong>Films seulement</strong> : Letterboxd ne contient pas de séries.</li>
+  <li>Tes notes sur 5 deviennent des notes sur 10 ; ta watchlist arrive en « À voir ».</li>
+  <li>L'export ne contient pas d'identifiant TMDB : la correspondance se fait par <strong>titre et année</strong>, d'où la validation dans « Détectés ».</li>
+</ul>
+
+<h2>Importer Trakt (films et séries)</h2>
+<ol class="steps">
+  <li>Sur trakt.tv : <strong>Settings → Data</strong>, puis télécharge l'export (selon ton offre Trakt), ou utilise un outil de sauvegarde Trakt qui produit des fichiers <code>.json</code>.</li>
+  <li>Dans [[name]] : « Détectés » → « Importer un historique » → <strong>Trakt</strong>, puis dépose le <code>.zip</code> ou les fichiers <code>.json</code>.</li>
+  <li>Envoie dans « Détectés » et valide.</li>
+</ol>
+<ul>
+  <li>Sont lus : historique, épisodes vus, notes et watchlist. Sont ignorés : collection, listes personnelles et commentaires.</li>
+  <li>Trakt fournit les identifiants TMDB : la correspondance est exacte.</li>
+</ul>
+<p class="note">Les exports sont produits par Letterboxd et Trakt, qui peuvent changer leurs menus : en cas de doute, reporte-toi à leur aide.</p>
+
+<h2>Aussi utile</h2>
+<ul>
+  <li><a href="/importer-tv-time">Importer son export TV Time</a></li>
+  <li><a href="/alternative-tv-time">Alternative à TV Time</a></li>
+</ul>

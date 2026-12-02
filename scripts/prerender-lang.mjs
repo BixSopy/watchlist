@@ -53,7 +53,8 @@ export function prerenderLang(html, lang, {dicts, brand, ogImage}) {
   };
   const legal = (brand.legal[lang] || brand.legal[brand.defaultLang] || brand.legal.fr);
   const dir = meta.dir === 'rtl' ? 'rtl' : 'ltr';
-  const url = brand.baseUrl + '/' + lang;
+  /* /fr = copie de « / » (français par défaut) : se déclare telle quelle ; les autres langues : leur propre adresse */
+  const url = brand.baseUrl + (lang === brand.defaultLang ? '/' : '/' + lang);
   const must = (re, label) => { if (!re.test(html)) throw new Error('[prerender-lang] repère introuvable dans index.html : ' + label); };
 
   /* 1. textes et attributs traduits (équivalent statique de applyI18n) */
@@ -95,6 +96,8 @@ export function prerenderLang(html, lang, {dicts, brand, ogImage}) {
   const langs = Object.keys(dicts).sort((a, b) => (a === brand.defaultLang ? -1 : b === brand.defaultLang ? 1 : a < b ? -1 : 1));
   out = out.replace(/(<meta property="og:locale:alternate" content="[^"]*">\n?)+/,
     langs.filter(l => l !== lang).map(l => '<meta property="og:locale:alternate" content="' + escA((dicts[l].$meta || {}).og || l) + '">').join('\n') + '\n');
+  /* données structurées : langue de la page */
+  out = out.replace(/(<script type="application\/ld\+json">[^<]*?"inLanguage":")[a-z]{2}(")/, (m, a, z) => a + lang + z);
   must(/<link rel="canonical" href="[^"]*">/, 'canonical');
   out = out.replace(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + escA(url) + '">');
   return out;
