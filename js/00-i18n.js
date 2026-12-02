@@ -65,6 +65,8 @@ function setLang(code,opts){
   var done=function(){
     var u=new URL(location.href);u.searchParams.delete('lang');
     if(/^\/[a-z]{2}\/?$/.test(u.pathname))u.pathname='/'+code;
+    /* visiteur sans compte sur « / » (toujours en français) : une autre langue = sa propre adresse (/en, /es…) */
+    else if(u.pathname==='/'&&code!==BRAND.defaultLang&&document.documentElement.classList.contains('lp-guest'))u.pathname='/'+code;
     location.replace(u.pathname+u.search+u.hash);
   };
   if(code===LANG)return done();
@@ -81,7 +83,7 @@ function langSwitcherHtml(cls,opts){
     return '<option value="'+c+'" lang="'+c+'" dir="'+(m.dir==='rtl'?'rtl':'ltr')+'"'+(c===LANG?' selected':'')+'>'+esc(m.name||c)+'</option>';
   }).join('')+'</select></div>';
 }
-/* Balises de la page dans la langue active (description, Open Graph, adresse canonique de /fr, /en) */
+/* Balises de la page dans la langue active (description, Open Graph, adresse canonique de /en, /es…) */
 function applyI18nHead(){
   var set=function(sel,val){var el=document.querySelector(sel);if(el&&val)el.setAttribute('content',val);};
   set('meta[name="description"]',I18N_META.description);
@@ -89,7 +91,8 @@ function applyI18nHead(){
   set('meta[property="og:title"]',I18N_META.tagline?BRAND.name+' · '+I18N_META.tagline:'');
   set('meta[property="og:locale"]',I18N_META.og);
   var c=document.querySelector('link[rel="canonical"]');
-  if(c&&/^\/[a-z]{2}\/?$/.test(location.pathname))c.setAttribute('href',BRAND.baseUrl+'/'+LANG);
+  /* /en, /es… : canonical = sa propre adresse (déjà dans le HTML généré) ; /fr = copie de « / » (français par défaut) */
+  if(c&&/^\/[a-z]{2}\/?$/.test(location.pathname))c.setAttribute('href',BRAND.baseUrl+(LANG===BRAND.defaultLang?'/':'/'+LANG));
 }
 document.documentElement.lang=LANG;
 document.documentElement.dir=DIR;

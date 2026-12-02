@@ -5,8 +5,8 @@
    repli de t() (anglais, français) ; écrites pendant l'analyse de la page, elles s'exécutent dans
    l'ordre, avant js/00-i18n.js. Changer de langue recharge la page (setLang) : le nouveau dictionnaire
    arrive avec ce rechargement.
-   Choix de la langue : ?lang= ou /en, /fr dans l'adresse > choix enregistré > langue du navigateur
-   (première langue disponible) > anglais.
+   Choix de la langue : ?lang= ou /en, /fr dans l'adresse > (accueil des visiteurs « / » : français)
+   > choix enregistré > langue du navigateur (première langue disponible) > anglais.
    I18N_LANGS (nom, ordre dans le sélecteur, sens de lecture de chaque langue) est généré par
    scripts/build-brand.mjs depuis les $meta de js/i18n/<code>.js — ne pas le modifier à la main. */
 var I18N_LANGS=/*i18n:langs*/{"fr":{"name":"Français","rank":6,"dir":"ltr"},"ar":{"name":"العربية","rank":5,"dir":"rtl"},"bn":{"name":"বাংলা","rank":7,"dir":"ltr"},"en":{"name":"English","rank":1,"dir":"ltr"},"es":{"name":"Español","rank":4,"dir":"ltr"},"hi":{"name":"हिन्दी","rank":3,"dir":"ltr"},"pt":{"name":"Português","rank":8,"dir":"ltr"},"ru":{"name":"Русский","rank":9,"dir":"ltr"},"ur":{"name":"اردو","rank":10,"dir":"rtl"},"zh":{"name":"中文","rank":2,"dir":"ltr"}}/*/i18n:langs*/;
@@ -28,6 +28,11 @@ function i18nDetect(){
     var forced=i18nNormalize(q)||i18nNormalize(p);
     if(forced){try{localStorage.setItem(I18N_STORAGE_KEY,forced);}catch(e){}return forced;}
   }catch(e){}
+  /* Accueil des visiteurs sans compte (« / ») : toujours dans la langue par défaut (français), jamais
+     d'après le navigateur ni un choix enregistré — c'est la page x-default du référencement, le même
+     texte pour tout le monde et pour les robots ; js/23-landing.js propose un bandeau discret pour
+     changer de langue (/en, /es…). Les membres gardent leur langue enregistrée ou celle du navigateur. */
+  try{if(location.pathname==='/'&&document.documentElement.classList.contains('lp-guest'))return (window.BRAND&&BRAND.defaultLang)||'fr';}catch(e){}
   try{var saved=i18nNormalize(localStorage.getItem(I18N_STORAGE_KEY));if(saved)return saved;}catch(e){}
   var navs=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||''];
   for(var i=0;i<navs.length;i++){var l=i18nNormalize(navs[i]);if(l)return l;}

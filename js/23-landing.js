@@ -47,6 +47,7 @@ function lpLeave(){
   if(typeof _authViewHome==='function')_authViewHome();
   var host=_lpHost();if(host&&_lp.ph!==null&&!host.firstElementChild)host.innerHTML=_lp.ph;
   document.title=BRAND.name;
+  var lb=document.getElementById('lpLangBar');if(lb)lb.remove();
   try{window.scrollTo(0,0);}catch(e){}
   if(typeof render==='function')try{render();}catch(e){}
   try{window.dispatchEvent(new Event('resize'));}catch(e){}
@@ -140,7 +141,7 @@ function _lpJourney(){
   var stick=Q('.lp-j-stick'),dv=Q('.lp-dv'),flash=Q('.lp-j-flash'),fly=Q('.lp-j-fly'),story=Q('.lp-j-story'),prog=Q('.lp-j-prog'),
       chs=QA('.lp-ch'),words=QA('.lp-j-w'),scr={},time=document.getElementById('lpTime'),detN=document.getElementById('lpDetN'),
       stepsLine=Q('.lp-j-steps-line i'),stepCount=Q('.lp-j-step-count'),mtext=Q('.lp-j-mtext'),
-      mtextK=mtext&&mtext.querySelector('.lp-kicker'),mtextH=mtext&&mtext.querySelector('h2'),mtextP=mtext&&mtext.querySelector('.lp-p');
+      mtextK=mtext&&mtext.querySelector('.lp-kicker'),mtextH=mtext&&mtext.querySelector('.lp-j-h2'),mtextP=mtext&&mtext.querySelector('.lp-p');
   /* Étape 2 (« mon historique arrive tout seul ») : compteur qui monte en boucle avec l'icône,
      sur la même horloge que l'animation CSS (document.timeline, pas de setInterval séparé). */
   if(stepCount&&!_lpReduced()){
@@ -369,6 +370,30 @@ function _lpFaq(){
     });
   });
 }
+/* Bandeau discret « disponible en <langue> » : seulement sur « / » (toujours en français pour les
+   visiteurs, robots compris), si le navigateur est réglé sur une autre langue gérée. Ne change JAMAIS la
+   langue tout seul : le lien mène à /en, /es… ; la croix mémorise le refus sur cet appareil. */
+var LP_LANGBAR_KEY='wl_langbar';
+function _lpLangBar(){
+  var old=document.getElementById('lpLangBar');if(old)old.remove();
+  try{
+    if(location.pathname!=='/'||/(^|[?&])lang=/.test(location.search)||LANG!==BRAND.defaultLang)return;
+    if(!document.documentElement.classList.contains('lp-guest'))return;
+    if(localStorage.getItem(LP_LANGBAR_KEY)==='1')return;
+  }catch(e){return;}
+  var navs=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||''],code='';
+  for(var i=0;i<navs.length&&!code;i++){var c=i18nNormalize(navs[i]);if(c)code=c;}
+  if(!code||code===LANG)return;
+  var name=(I18N_LANGS[code]||{}).name||code,bar=document.createElement('div');
+  bar.id='lpLangBar';bar.className='lp-langbar';bar.setAttribute('role','region');bar.setAttribute('aria-label',t('lang.label'));
+  var txt=document.createElement('span');txt.textContent=t('lp.langbar.text',{lang:name});
+  var go=document.createElement('a');go.className='lp-langbar-go';go.href='/'+code;go.setAttribute('hreflang',code);go.setAttribute('lang',code);
+  go.textContent=t('lp.langbar.go',{lang:name});
+  var x=document.createElement('button');x.type='button';x.className='lp-langbar-x';x.setAttribute('aria-label',t('onb.close'));x.textContent='×';
+  x.addEventListener('click',function(){try{localStorage.setItem(LP_LANGBAR_KEY,'1');}catch(e){}bar.remove();});
+  bar.appendChild(txt);bar.appendChild(go);bar.appendChild(x);
+  document.body.appendChild(bar);
+}
 function _lpSetup(view){
   document.title=t('lp.meta.title',{name:BRAND.name});
   lpMountAuth(view);
@@ -377,6 +402,7 @@ function _lpSetup(view){
   _lpJourney();
   _lpFaq();
   _lpCheckLocal(0);
+  _lpLangBar();
 }
 (function(){
   var landing=document.getElementById('landing');if(!landing)return;

@@ -259,9 +259,9 @@ async function pageShot(page, name, sel) {
   await (sel ? page.locator(sel) : page).screenshot({ path: path.join(SHOTS, name + '.png') });
 }
 
-test('navigateur en anglais : interface, modale de connexion et erreurs en anglais', async t => {
+test('navigateur en anglais : interface, modale de connexion et erreurs en anglais (/en : « / » reste en français)', async t => {
   const { page, db, problems } = await newPage(t, { locale: 'en-US' });
-  await page.goto(server.url + '/');
+  await page.goto(server.url + '/en');
   assert.equal(await page.getAttribute('html', 'lang'), 'en');
   assert.match(await page.locator('#syncStatusText').textContent(), /Sign in/);
   assert.equal(await page.locator('footer.app-foot a[data-legal="privacy"]').getAttribute('href'), '/privacy');
@@ -330,7 +330,7 @@ test('adresse /en et ?lang= : langue imposée, paramètre retiré, balises de la
   let r = await page.goto(server.url + '/en');
   assert.equal(r.status(), 200);
   assert.equal(await page.getAttribute('html', 'lang'), 'en');
-  assert.match(await page.getAttribute('meta[name="description"]', 'content'), /Track your movies, series and anime/);
+  assert.match(await page.getAttribute('meta[name="description"]', 'content'), /Track your shows, movies and anime/);
   await page.goto(server.url + '/?lang=fr');
   assert.equal(await page.getAttribute('html', 'lang'), 'fr');
   assert.equal(new URL(page.url()).search, '', 'lang retiré de l’adresse');

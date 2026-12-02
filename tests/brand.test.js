@@ -26,7 +26,7 @@ test('les fichiers générés depuis brand.config.json sont à jour', () => {
 
 test('le nom, le domaine et le contact viennent de brand.config.json', () => {
   const html = read('index.html');
-  assert.match(html, new RegExp('<title>' + brand.name + '( · [^<]+)?</title>'), 'titre : le nom de la marque, éventuellement suivi d’une accroche');
+  assert.match(html, new RegExp('<title>(' + brand.name + '( · [^<]+)?|[^<]+ · ' + brand.name + ')</title>'), 'titre : le nom de la marque, avant ou après une accroche');
   assert.match(html, new RegExp('<meta property="og:url" content="' + brand.baseUrl + '/">'));
   const manifest = JSON.parse(read('manifest.json'));
   assert.strictEqual(manifest.name, brand.name);
@@ -103,7 +103,7 @@ test('CSP : Turnstile autorisé, rien d\'autre d\'ouvert ; redirections de domai
   const ignore = read('.vercelignore');
   for (const f of LEGAL) assert.doesNotMatch(ignore, new RegExp('^' + f.replace('.', '\\.') + '$', 'm'));
   /* /fr, /en, /zh… servent l'app (langue imposée par l'adresse) */
-  assert.deepStrictEqual(vercel.rewrites, [{ source: '/:lang(fr|ar|bn|en|es|hi|pt|ru|ur|zh)', destination: '/' }, { source: '/s/:token', destination: '/api/share?t=:token' }, { source: '/cal/:token', destination: '/api/calendar?t=:token' }, { source: '/u/:handle', destination: '/api/invite?h=:handle' }]);
+  assert.deepStrictEqual(vercel.rewrites, [{ source: '/:lang(fr|ar|bn|en|es|hi|pt|ru|ur|zh)', destination: '/' }, { source: '/favicon.ico', destination: '/icons/icon-192.png' }, { source: '/s/:token', destination: '/api/share?t=:token' }, { source: '/cal/:token', destination: '/api/calendar?t=:token' }, { source: '/u/:handle', destination: '/api/invite?h=:handle' }]);
 });
 
 test('pages légales : une version par langue, liées entre elles (hreflang) et au bon pied de page', () => {
@@ -132,7 +132,9 @@ test('pages légales : une version par langue, liées entre elles (hreflang) et 
 test('accueil : hreflang fr / en / x-default et og:locale', () => {
   const html = read('index.html');
   if (brand.indexable) {
-    assert.ok(html.includes('<link rel="alternate" hreflang="fr" href="' + brand.baseUrl + '/fr">'));
+    /* « / » = français (x-default) ; /fr n'est pas une page de langue distincte (copie de « / ») */
+    assert.ok(html.includes('<link rel="alternate" hreflang="fr" href="' + brand.baseUrl + '/">'));
+    assert.ok(!html.includes(brand.baseUrl + '/fr"'), '/fr absent des hreflang');
     assert.ok(html.includes('<link rel="alternate" hreflang="en" href="' + brand.baseUrl + '/en">'));
     assert.ok(html.includes('<link rel="alternate" hreflang="x-default" href="' + brand.baseUrl + '/">'));
   }
@@ -160,7 +162,15 @@ test('indexation : pages publiques indexables sur le domaine de production seule
   assert.match(read('robots.txt'), new RegExp('Sitemap: ' + brand.baseUrl + '/sitemap.xml'));
   assert.match(read('robots.txt'), /Disallow: \/api\//);
   const sm = read('sitemap.xml');
-  for (const u of ['/', '/fr', '/en', '/confidentialite', '/conditions', '/privacy', '/terms']) assert.ok(sm.includes('<loc>' + brand.baseUrl + u + '</loc>'), u);
+  for (const u of ['/', '/en', '/es', '/confidentialite', '/conditions', '/privacy', '/terms']) assert.ok(sm.includes('<loc>' + brand.baseUrl + u + '</loc>'), u);
+  assert.ok(!sm.includes('<loc>' + brand.baseUrl + '/fr</loc>'), '/fr (copie de « / ») hors sitemap');
+  /* guides publics : une URL par langue (fr, en), reliées par hreflang */
+  for (const u of ['/alternative-tv-time', '/en/tv-time-alternative', '/importer-tv-time', '/en/import-tv-time', '/importer-netflix-prime-crunchyroll', '/en/import-netflix-prime-crunchyroll', '/importer-letterboxd-trakt', '/en/import-letterboxd-trakt', '/suivi-series-films-anime', '/en/tv-show-movie-anime-tracker'])
+    assert.ok(sm.includes('<loc>' + brand.baseUrl + u + '</loc>'), u);
+  /* <lastmod> sur toutes les entrées, dates valides et pas dans le futur */
+  const urls = sm.match(/<url>[\s\S]*?<\/url>/g);
+  assert.strictEqual(urls.length, 24);
+  for (const u of urls) { const m = /<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/.exec(u); assert.ok(m && !isNaN(Date.parse(m[1])), 'lastmod : ' + u.slice(0, 80)); }
   assert.match(sm, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
   assert.ok(sm.includes('<xhtml:link rel="alternate" hreflang="en" href="' + brand.baseUrl + '/privacy"/>'));
   const ignore = read('.vercelignore');

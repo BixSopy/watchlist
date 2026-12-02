@@ -78,3 +78,41 @@ test('empreintes : chaque script/feuille locale des pages a ?v=<sha256 du fichie
   assert.deepStrictEqual(fonts.missing, [{type: 'query', key: 'v'}]);
   assert.strictEqual(headers.find(h => h.source === '/sw.js').headers[0].value, 'no-cache');
 });
+
+test('pages d\'accueil par langue : <code>.html avec canonical autoréférent, textes traduits dans le HTML brut (Search Console 30/11)', () => {
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-static.mjs')], {stdio: 'pipe'});
+  const sitemap = fs.readFileSync(path.join(OUT, 'sitemap.xml'), 'utf8');
+  const langs = fs.readdirSync(path.join(ROOT, 'js', 'i18n')).map(f => f.slice(0, 2));
+  assert.strictEqual(langs.length, 10);
+  const titles = new Set(), canon = new Set();
+  for (const l of langs) {
+    const html = fs.readFileSync(path.join(OUT, l + '.html'), 'utf8');
+    assert.ok(html.includes('<html lang="' + l + '"'), l + ' : <html lang>');
+    /* /fr = copie de « / » (français par défaut) : canonical « / », hors sitemap ; les autres langues : leur propre adresse */
+    const self = l === 'fr' ? '' : l;
+    assert.match(html, new RegExp('<link rel="canonical" href="https://cinepisode\\.com/' + self + '">'), l + ' : canonical');
+    assert.strictEqual(sitemap.includes('<loc>https://cinepisode.com/' + l + '</loc>'), l !== 'fr', l + ' : sitemap');
+    assert.match(html, new RegExp('<link rel="alternate" hreflang="' + l + '" href="https://cinepisode\\.com/' + self + '">'), l + ' : hreflang réciproque');
+    titles.add(/<title>([^<]*)<\/title>/.exec(html)[1]); canon.add(l);
+    assert.ok(JSON.parse(/<script type="application\/ld\+json">([^<]*)<\/script>/.exec(html)[1])['@graph'].length === 3, l + ' : JSON-LD');
+  }
+  assert.strictEqual(titles.size, 10, 'un titre par langue');
+  /* « / » reste la page x-default : canonical « / », même HTML que le fichier source */
+  const root = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  assert.match(root, /<link rel="canonical" href="https:\/\/cinepisode\.com\/">/);
+  /* texte brut traduit (l'arabe, et pas le français, dans le HTML sans JavaScript) */
+  assert.match(fs.readFileSync(path.join(OUT, 'ar.html'), 'utf8'), /<span data-i18n="lp\.hero\.title1">[^<]*[\u0600-\u06FF]/);
+  fs.rmSync(OUT, {recursive: true, force: true});
+});
+
+test('le build de déploiement ne lit aucun fichier exclu par .vercelignore (cause de l\'échec ENOENT du 30/11 : brand.config.json)', () => {
+  const ignored = read('.vercelignore').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  for (const f of ['scripts/build-static.mjs', 'scripts/prerender-lang.mjs']) {
+    const src = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const entry of ignored) {
+      const re = new RegExp('[\'"`/]' + entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"`/]');
+      assert.doesNotMatch(src, re, f + ' lit « ' + entry + ' » (absent du déploiement)');
+    }
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'prerender-og.json')), 'image/alt par langue générés par build-brand');
+});

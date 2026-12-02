@@ -213,6 +213,10 @@
       "destination": "/"
     },
     {
+      "source": "/favicon.ico",
+      "destination": "/icons/icon-192.png"
+    },
+    {
       "source": "/s/:token",
       "destination": "/api/share?t=:token"
     },

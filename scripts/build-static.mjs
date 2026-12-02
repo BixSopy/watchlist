@@ -16,11 +16,14 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {loadDicts, loadBrand, prerenderLang} from './prerender-lang.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist-site');
-const FILES = ['index.html', 'conditions.html', 'confidentialite.html', 'privacy.html', 'terms.html', 'robots.txt', 'sitemap.xml', 'manifest.json', 'sw.js'];
-const DIRS = ['js', 'css', 'landing', 'fonts', 'icons', 'sounds', 'og', 'vendor'];
+/* Guides publics (branding/pages → générés par build-brand) : /alternative-tv-time… en français, /en/… en anglais */
+const GUIDES_FR = ['alternative-tv-time', 'importer-tv-time', 'importer-netflix-prime-crunchyroll', 'importer-letterboxd-trakt', 'suivi-series-films-anime'];
+const FILES = ['index.html', 'conditions.html', 'confidentialite.html', 'privacy.html', 'terms.html', ...GUIDES_FR.map(g => g + '.html'), 'robots.txt', 'sitemap.xml', 'manifest.json', 'sw.js'];
+const DIRS = ['js', 'css', 'landing', 'fonts', 'icons', 'sounds', 'og', 'vendor', 'en'];
 const MIN = {js: /^js\/(i18n\/)?[^/]+\.js$/, css: /^(css\/app|landing\/landing)\.css$/};
 
 let esbuild = null;
@@ -73,6 +76,15 @@ for (const f of FILES.filter(f => f.endsWith('.html'))) {
   const p = path.join(OUT, f), before = fs.readFileSync(p, 'utf8'), after = fingerprint(before);
   versioned += (after.match(/\?v=[0-9a-f]{10}"/g) || []).length;
   if (after !== before) fs.writeFileSync(p, after);
+}
+/* Pages d'accueil par langue : /fr, /en… = <code>.html (cleanUrls), canonical autoréférent (scripts/prerender-lang.mjs) */
+{
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'prerender-og.json'), 'utf8')); /* généré par build-brand (brand.config.json n'est pas envoyé à Vercel) */
+  const dicts = loadDicts(ROOT), brand = loadBrand(ROOT);
+  const ogImage = {file: l => cfg.file[l] || cfg.file[cfg.fallbackLang], alt: l => cfg.alt[l] || cfg.alt[cfg.fallbackLang]};
+  const index = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  for (const lang of Object.keys(dicts)) fs.writeFileSync(path.join(OUT, lang + '.html'), prerenderLang(index, lang, {dicts, brand, ogImage}));
+  console.log('[build-static] pages de langue : ' + Object.keys(dicts).map(l => l + '.html').join(', '));
 }
 console.log('[build-static] empreintes : ' + versioned + ' références ?v= dans les pages');
 for (const k of ['js', 'css']) {

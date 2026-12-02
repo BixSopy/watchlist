@@ -86,7 +86,9 @@ test('textes de l’accueil en français et en anglais, sans adresse codée en d
 test('pas de promesse qui n’existe pas : import TV Time/Trakt, calendrier, notifications ; extension « bientôt »', () => {
   for (const l of ['fr', 'en']) {
     const all = lpKeys(l).map(k => DICTS[l][k]).join('\n');
-    assert.doesNotMatch(all, /TV ?Time|Trakt|Letterboxd|calendrier|calendar|notification push|push notification/i, l);
+    /* TV Time / Trakt / Letterboxd : l'import existe depuis le 10/11 (js/27-gdpr-import.js, tests tvtime-import et letterboxd-trakt-import) ;
+       restent interdites les promesses sans fonctionnalité : calendrier, notifications push */
+    assert.doesNotMatch(all, /calendrier|calendar|notification push|push notification/i, l);
     /* Rappels et hors connexion : promesses de l'application Android annoncée (« bientôt »), autorisées
        seulement dans ce teaser (lp.and.*), jamais pour le site actuel. */
     const site = lpKeys(l).filter(k => !k.startsWith('lp.and.')).map(k => DICTS[l][k]).join('\n');
@@ -102,11 +104,12 @@ test('pas de promesse qui n’existe pas : import TV Time/Trakt, calendrier, not
 
 test('référencement : titre et description par langue, hreflang fr/en et sitemap inchangés', () => {
   for (const l of ['fr', 'en']) {
-    assert.match(DICTS[l]['lp.meta.title'], /^\{name\} · /);
+    assert.match(DICTS[l]['lp.meta.title'], /^\{name\} · |^[^{]+ · \{name\}$/);
     assert.ok(DICTS[l].$meta.description.length >= 110 && DICTS[l].$meta.description.length <= 170, l + ' : description de 110 à 170 caractères');
   }
-  assert.match(HEAD, /<link rel="alternate" hreflang="fr" href="https:\/\/cinepisode\.com\/fr">/);
+  assert.match(HEAD, /<link rel="alternate" hreflang="fr" href="https:\/\/cinepisode\.com\/">/);
   assert.match(HEAD, /<link rel="alternate" hreflang="en" href="https:\/\/cinepisode\.com\/en">/);
   const sm = read('sitemap.xml');
-  for (const p of ['/fr', '/en']) assert.ok(sm.includes('https://cinepisode.com' + p + '<'), p);
+  for (const p of ['/', '/en']) assert.ok(sm.includes('https://cinepisode.com' + p + '<'), p);
+  assert.ok(!sm.includes('https://cinepisode.com/fr<'), '/fr = copie de « / » : hors sitemap');
 });

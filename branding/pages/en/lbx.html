@@ -1,0 +1,41 @@
+title: Import Letterboxd and Trakt: step-by-step guide · Cinepisode
+heading: Import your Letterboxd and Trakt exports
+description: Import your Letterboxd (movies) or Trakt (movies and shows) export into Cinepisode: read in your browser, you approve what gets added.
+updated: 2026-12-02
+cta: Create your free account, then drop in your Letterboxd or Trakt export.
+---
+<p class="lead">Letterboxd and Trakt let you download your data. Drop it into [[name]]: the file is read <strong>in your browser</strong> (it isn't sent to anyone), and you choose in “Detected” what gets added to your list.</p>
+
+<h2>Import Letterboxd (movies)</h2>
+<ol class="steps">
+  <li>On letterboxd.com: <strong>Settings → Data → Export your data</strong>, then download the <code>.zip</code>.</li>
+  <li>In [[name]]: <strong>“Detected”</strong> tab → <strong>“Import a history”</strong> → <strong>Letterboxd</strong>, then drop the <code>.zip</code> as-is.</li>
+  <li>Click <strong>“Send to ‘Detected’”</strong>, then approve the titles to add.</li>
+</ol>
+<table>
+  <tr><th>Read</th><th>Ignored</th></tr>
+  <tr><td><code>watched</code> (watched movies), <code>diary</code> (watch dates), <code>ratings</code>, <code>watchlist</code></td><td>Reviews, likes, lists, comments, <code>deleted/</code> and <code>orphaned/</code> folders</td></tr>
+</table>
+<ul>
+  <li><strong>Movies only</strong>: Letterboxd has no shows.</li>
+  <li>Your ratings out of 5 become ratings out of 10; your watchlist lands in “To watch”.</li>
+  <li>The export has no TMDB id: matching is done by <strong>title and year</strong>, hence the review in “Detected”.</li>
+</ul>
+
+<h2>Import Trakt (movies and shows)</h2>
+<ol class="steps">
+  <li>On trakt.tv: <strong>Settings → Data</strong>, then download the export (depending on your Trakt plan), or use a Trakt backup tool that produces <code>.json</code> files.</li>
+  <li>In [[name]]: “Detected” → “Import a history” → <strong>Trakt</strong>, then drop the <code>.zip</code> or the <code>.json</code> files.</li>
+  <li>Send to “Detected” and approve.</li>
+</ol>
+<ul>
+  <li>Read: history, watched episodes, ratings and watchlist. Ignored: collection, personal lists and comments.</li>
+  <li>Trakt provides TMDB ids: matching is exact.</li>
+</ul>
+<p class="note">The exports come from Letterboxd and Trakt, which may change their menus: if in doubt, check their help pages.</p>
+
+<h2>Also useful</h2>
+<ul>
+  <li><a href="/en/import-tv-time">Import your TV Time export</a></li>
+  <li><a href="/en/tv-time-alternative">TV Time alternative</a></li>
+</ul>

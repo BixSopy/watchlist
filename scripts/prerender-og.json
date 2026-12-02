@@ -1,0 +1,13 @@
+{
+  "$comment": "Fichier généré par scripts/build-brand.mjs depuis brand.config.json — ne pas modifier à la main.",
+  "defaultLang": "fr",
+  "fallbackLang": "en",
+  "file": {
+    "fr": "/og/og-share-v5-fr.jpg",
+    "en": "/og/og-share-v5-en.jpg"
+  },
+  "alt": {
+    "fr": "Cinepisode : une rangée d'affiches de séries avec leur barre de progression et le texte « Reprends pile là où tu t'es arrêté. »",
+    "en": "Cinepisode: a row of show posters with their progress bars and the text “Pick up right where you left off.”"
+  }
+}
